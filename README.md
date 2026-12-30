@@ -4,7 +4,7 @@ Editor de fotos para celular, grátis e sem marca d'água. Funciona no navegador
 
 ## O que tem
 
-- **Embelezar:** pele, manchas, dentes, olhos, maquiagem, Make viral, formato do rosto, afinar braços, cor do cabelo
+- **Embelezar:** pele, manchas, dentes, olhos, maquiagem, Make viral, formato do rosto, afinar braços, barriga e busto (com o fundo protegido), cor do cabelo
 - **Editar:** cortar, luz e cor, borracha, fundo, texto, figurinhas, desenho, mosaico, molduras
 - **Filtros** e **efeitos de luz**
 

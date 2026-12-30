@@ -9,8 +9,8 @@ function inpaintWorker() {
       const { w, h, c, m } = L, N = w * h, valid = [], tgt = [], ok = new Uint8Array(N);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         let hit = 0, inside = x >= R && y >= R && x < w - R && y < h - R;
-        for (let j = Math.max(0, y - R); j <= Math.min(h - 1, y + R) && !hit; j++) for (let i = Math.max(0, x - R); i <= Math.min(w - 1, x + R); i++) if (m[j * w + i]) { hit = 1; break; }
-        const p = y * w + x; if (hit) tgt.push(p); else if (inside) { ok[p] = 1; valid.push(p); }
+        for (let j = Math.max(0, y - R); j <= Math.min(h - 1, y + R) && !hit; j++) for (let i = Math.max(0, x - R); i <= Math.min(w - 1, x + R); i++) if (m[j * w + i]) { hit |= m[j * w + i]; if (hit & 1) break; }
+        const p = y * w + x; if (hit & 1 && m[p] !== 2) tgt.push(p); else if (!hit && inside) { ok[p] = 1; valid.push(p); }
       }
       if (!valid.length) return;
       const rand = () => valid[Math.random() * valid.length | 0], f = new Int32Array(N).fill(-1), D = new Float32Array(N).fill(1e12);
@@ -30,7 +30,7 @@ function inpaintWorker() {
           if (py + j < 0 || py + j >= h) continue;
           for (let i = -R; i <= R; i++) {
             if (px + i < 0 || px + i >= w) continue;
-            const a = p + j * w + i, b = q + j * w + i, W = m[a] ? 1 : 3, x = c[a * 3] - c[b * 3], y = c[a * 3 + 1] - c[b * 3 + 1], z = c[a * 3 + 2] - c[b * 3 + 2];
+            const a = p + j * w + i; if (m[a] === 2) continue; const b = q + j * w + i, W = m[a] ? 1 : 3, x = c[a * 3] - c[b * 3], y = c[a * 3 + 1] - c[b * 3 + 1], z = c[a * 3 + 2] - c[b * 3 + 2];
             s += W * (x * x + y * y + z * z); n += W;
           }
           if (s / 147 > best) return 1e12;
@@ -72,7 +72,7 @@ function inpaintWorker() {
     const w = L.w + 1 >> 1, h = L.h + 1 >> 1, c = new Float32Array(w * h * 3), m = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const p = y * w + x; let n = 0;
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const q = Math.min(L.h - 1, y * 2 + j) * L.w + Math.min(L.w - 1, x * 2 + i); if (L.m[q]) m[p] = 1; else { n++; for (let k = 0; k < 3; k++) c[p * 3 + k] += L.c[q * 3 + k]; } }
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const q = Math.min(L.h - 1, y * 2 + j) * L.w + Math.min(L.w - 1, x * 2 + i); if (L.m[q]) m[p] = m[p] === 1 ? 1 : L.m[q]; else { n++; for (let k = 0; k < 3; k++) c[p * 3 + k] += L.c[q * 3 + k]; } }
       if (n) for (let k = 0; k < 3; k++) c[p * 3 + k] /= n;
     }
     return { w, h, c, m };
@@ -90,7 +90,8 @@ function inpaintWorker() {
   }
 }
 // ctx: tela da foto; mk: canvas do mesmo tamanho com a marcação no canal alfa.
-async function inpaint(ctx, mk) {
+// opt.box [x0, y0, x1, y1]: recorte fixo; opt.ban: canvas com o que não será preenchido, mas também não pode servir de fonte; opt.res: resolução da busca.
+async function inpaint(ctx, mk, opt = {}) {
   const W = ctx.canvas.width, H = ctx.canvas.height, ms = Math.min(1, 512 / Math.max(W, H));
   const sm = document.createElement('canvas'); sm.width = Math.ceil(W * ms); sm.height = Math.ceil(H * ms);
   const sc = sm.getContext('2d', { willReadFrequently: true }); sc.drawImage(mk, 0, 0, sm.width, sm.height);
@@ -98,11 +99,12 @@ async function inpaint(ctx, mk) {
   for (let y = 0; y < sm.height; y++) for (let x = 0; x < sm.width; x++) if (sd[(y * sm.width + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   if (x1 < 0) return false;
   const bw = (x1 - x0 + 1) / ms, bh = (y1 - y0 + 1) / ms, pad = Math.max(40, Math.max(bw, bh) * .9);
-  const X = Math.max(0, Math.floor(x0 / ms - pad)), Y = Math.max(0, Math.floor(y0 / ms - pad));
-  const cw = Math.min(W, Math.ceil(x1 / ms + pad)) - X, ch = Math.min(H, Math.ceil(y1 / ms + pad)) - Y;
-  const s = Math.min(1, 240 / Math.max(cw, ch)), w = Math.max(8, Math.round(cw * s)), h = Math.max(8, Math.round(ch * s));
+  const B = opt.box || [x0 / ms - pad, y0 / ms - pad, x1 / ms + pad, y1 / ms + pad], X = Math.max(0, Math.floor(B[0])), Y = Math.max(0, Math.floor(B[1]));
+  const cw = Math.min(W, Math.ceil(B[2])) - X, ch = Math.min(H, Math.ceil(B[3])) - Y; if (cw < 8 || ch < 8) return false;
+  const s = Math.min(1, (opt.res || 240) / Math.max(cw, ch)), w = Math.max(8, Math.round(cw * s)), h = Math.max(8, Math.round(ch * s));
   const grab = src => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, X, Y, cw, ch, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
   const rgba = grab(ctx.canvas), ma = grab(mk), mask = new Uint8Array(w * h);
+  if (opt.ban) { const b = grab(opt.ban); for (let i = 0; i < w * h; i++) if (b[i * 4 + 3] > 8) mask[i] = 2; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ma[(y * w + x) * 4 + 3] > 8) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (x + i >= 0 && y + j >= 0 && x + i < w && y + j < h) mask[(y + j) * w + x + i] = 1;
   const url = URL.createObjectURL(new Blob([`(${inpaintWorker})()`], { type: 'text/javascript' })), wk = new Worker(url);
   const { nnf, D } = await new Promise((ok, no) => { wk.onmessage = e => ok(e.data); wk.onerror = no; wk.postMessage({ rgba, mask, w, h }); }).finally(() => { wk.terminate(); URL.revokeObjectURL(url); });

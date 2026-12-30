@@ -28,14 +28,19 @@ const Face = (() => {
     }
     return out;
   }
-  // Braços de cada pessoa: ombro, cotovelo e pulso.
-  async function arms(cv) {
+  async function pose(cv) {
     if (!poser) { const [V, fs] = await boot(); poser = await V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetBuffer: await model('models/pose_landmarker_lite.task'), delegate: 'CPU' }, numPoses: 6, runningMode: 'IMAGE' }); }
     const s = Math.min(1, 1024 / Math.max(cv.width, cv.height)), t = document.createElement('canvas'); t.width = Math.round(cv.width * s); t.height = Math.round(cv.height * s); t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height);
-    const r = poser.detect(t), out = [];
-    r.landmarks.forEach((p, who) => { for (const ix of [[11, 13, 15], [12, 14, 16]]) { const q = ix.map(i => p[i]); if (q[0].visibility < .5 || q[1].visibility < .5) continue; const l = q.filter((o, i) => i < 2 || o.visibility > .4).map(o => [o.x * cv.width, o.y * cv.height]), len = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]); if (len > cv.width * .02) out.push({ who, p: l, r: len * .27 }); } });
-    r.close?.(); return out;
+    const r = poser.detect(t), L = r.landmarks.map(p => p.map(o => ({ x: o.x, y: o.y, visibility: o.visibility }))); r.close?.(); return L;
   }
+  // Braços de cada pessoa: ombro, cotovelo e pulso.
+  async function arms(cv) {
+    const out = [];
+    (await pose(cv)).forEach((p, who) => { for (const ix of [[11, 13, 15], [12, 14, 16]]) { const q = ix.map(i => p[i]); if (q[0].visibility < .5 || q[1].visibility < .5) continue; const l = q.filter((o, i) => i < 2 || o.visibility > .4).map(o => [o.x * cv.width, o.y * cv.height]), len = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]); if (len > cv.width * .02) out.push({ who, p: l, r: len * .27 }); } });
+    return out;
+  }
+  // Corpo de cada pessoa: pontos em pixels (x, y, visibilidade), só de quem tem os ombros à vista.
+  const bodies = async cv => (await pose(cv)).filter(p => p[11].visibility > .5 && p[12].visibility > .5).map(p => p.map(o => [o.x * cv.width, o.y * cv.height, o.visibility]));
   // Devolve um canvas cinza (pessoa ou cabelo em branco).
   async function segment(cv, kind) {
     if (!segs[kind]) { const [V, fs] = await boot(); segs[kind] = await V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetBuffer: await model(`models/${kind === 'hair' ? 'hair' : 'selfie'}_segmenter.tflite`), delegate: 'CPU' }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false }); }
@@ -123,5 +128,5 @@ const Face = (() => {
     }
     return ops;
   }
-  return { detect, arms, segment, skinMasks, makeupMasks, shapeOps };
+  return { detect, arms, bodies, segment, skinMasks, makeupMasks, shapeOps };
 })();

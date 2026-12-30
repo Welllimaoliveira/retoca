@@ -104,6 +104,118 @@ const brushy = p => p.mode === 'auto' ? [] : [SIZE];
 const COLORS = ['#ffffff', '#171415', '#ff6f61', '#ffd166', '#7ad0a8', '#5aa9e6', '#f4a6c0', '#8a5a44', '#c9c2bd'];
 const GRADS = [['#ff9a8b', '#ffd3a5'], ['#a1c4fd', '#dff0ff'], ['#f6d5cf', '#fff6f0'], ['#2b3a55', '#0f1626'], ['#f9d976', '#f39f86'], ['#c3e8d5', '#f4fff9']];
 
+/* ---------- barriga e busto ---------- */
+// Recorta a pessoa, reconstrói o fundo atrás dela e deforma só a pessoa: paredes e objetos em volta não entortam.
+const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [0, 11], [0, 12]];
+const ARMS = [[11, 13, 15], [12, 14, 16]];
+const segDist = (x, y, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(x - a[0] - u * t, y - a[1] - v * t); };
+function bodyShape(p, kind, see) {
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], S = mid(p[11], p[12]), sw = Math.hypot(p[11][0] - p[12][0], p[11][1] - p[12][1]), hip = p[23][2] > .4 && p[24][2] > .4;
+  const H = hip ? mid(p[23], p[24]) : [S[0], S[1] + sw * 1.4], l = Math.hypot(H[0] - S[0], H[1] - S[1]) || 1, d = [(H[0] - S[0]) / l, (H[1] - S[1]) / l], u = [d[1], -d[0]], L = Math.max(l, sw * 1.1), b = { p, d, u, L, k: 0, area: 100 };
+  if (kind === 'bust') {
+    const r = Math.max(sw * .36, L * .24), q = [p[11], p[12]].map(s => [s[0] + (S[0] - s[0]) * .42 + d[0] * L * .32, s[1] + (S[1] - s[1]) * .42 + d[1] * L * .32]);
+    if (Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) > r * .6) return { ...b, c: q, rx: r, ry: r };
+    const m = mid(q[0], q[1]), n = Math.sign((p[0][0] - S[0]) * u[0] + (p[0][1] - S[1]) * u[1]) * r * .4; return { ...b, c: [[m[0] + u[0] * n, m[1] + u[1] * n]], rx: r, ry: r }; // de lado: um só, para a frente
+  }
+  // Mede a largura da cintura pelo recorte da pessoa.
+  const c = [S[0] + d[0] * L * .7, S[1] + d[1] * L * .7], cap = Math.max(sw * .75, L * .5), arm = (x, y) => ARMS.some(q => segDist(x, y, p[q[0]], p[q[1]]) < L * .08 || segDist(x, y, p[q[1]], p[q[2]]) < L * .08),
+    run = s => { let t = 0; const st = cap / 60; while (t < cap) { const x = c[0] + u[0] * s * (t + st), y = c[1] + u[1] * s * (t + st); if (!see(x, y) || (t > cap * .35 && arm(x, y))) break; t += st; } return t; }, a = run(1), z = run(-1);
+  let w = (a + z) / 2, o = (a - z) / 2; if (w < Math.max(sw, L * .5) * .25) { w = Math.max(sw * .45, L * .28); o = 0; } return { ...b, c: [[c[0] + u[0] * o, c[1] + u[1] * o]], rx: w * 1.7, ry: L * .52, hw: w, sw };
+}
+// Campo de deformação de uma pessoa; k > 0 aumenta, k < 0 diminui.
+function swell(f, b, kind) {
+  const gx = A.W / (N - 1), gy = A.H / (N - 1), g = b.area / 100, rx = b.rx * g, ry = b.ry * g, R = Math.hypot(rx, ry), z = -b.k / 100 * (kind === 'bust' ? .36 : .32);
+  for (const [cx, cy] of b.c) for (let y = Math.max(0, Math.ceil((cy - R) / gy)); y <= Math.min(N - 1, (cy + R) / gy); y++) for (let x = Math.max(0, Math.ceil((cx - R) / gx)); x <= Math.min(N - 1, (cx + R) / gx); x++) {
+    const X = x * gx - cx, Y = y * gy - cy, s = X * b.u[0] + Y * b.u[1], t = X * b.d[0] + Y * b.d[1], i = (y * N + x) * 2, a = (s / rx) ** 2, e = (t / ry) ** 2;
+    if (kind === 'bust') { if (a + e >= 1) continue; const w = (1 - a - e) ** 2 * z; f[i] += X * w; f[i + 1] += Y * w; }
+    else { if (a >= 1 || e >= 1) continue; const w = (1 - a * a) ** 2 * (1 - e) ** 2 * z * s; f[i] += b.u[0] * w; f[i + 1] += b.u[1] * w; }
+  }
+}
+const bodyTool = (id, name, icon) => ({
+  id, name, icon, tab: 1, geo: true, def: { k: 0, area: 100, keep: 1 },
+  async init() {
+    this.B = []; this.cur = null; this.drag = null; let P = [];
+    try { P = await busy('Procurando as pessoas', () => Face.bodies(A.base)); } catch (e) { console.warn(e); }
+    await segMask(this, 'person'); const w = this.auto.width, h = this.auto.height, d = this.auto.getContext('2d').getImageData(0, 0, w, h).data, see = (x, y) => { x = Math.floor(x / A.W * w); y = Math.floor(y / A.H * h); return x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4] > 127; };
+    this.see = see; this.B = P.map(p => bodyShape(p, id, see));
+    if (!this.B.length) { const L = Math.min(A.W, A.H) * .4; this.B = [{ p: null, d: [0, 1], u: [1, 0], L, k: 0, area: 100, c: [[A.W / 2, A.H * .6]], rx: L * .5, ry: L * .45, man: true }]; toast('Não achei o corpo. Toque no lugar certo da foto.'); }
+    else if (this.B.length > 1) toast('Toque na pessoa que quer editar');
+    if (this.B.length === 1) this.cur = this.B[0];
+  },
+  panel() { return [{ t: 'note', s: this.cur ? 'Para a esquerda diminui, para a direita aumenta. Arraste o círculo para acertar o lugar.' : 'Toque na pessoa que quer editar.' }, ...(this.cur ? [{ t: 'slider', k: 'k', label: name, min: -100, max: 100 }, { t: 'slider', k: 'area', label: 'Área', min: 50, max: 150 }, { t: 'chips', k: 'keep', opts: [[1, 'Fundo protegido'], [0, 'Modo simples']] }] : [])]; },
+  down(p) {
+    let b = null, best = 1e18; const n = 30 / A.v.s;
+    for (const o of this.B) for (const c of o.c) { const t = Math.hypot(p[0] - c[0], p[1] - c[1]); if (t < Math.max(n, o === this.cur ? 0 : o.rx * .6) && t < best) { best = t; b = o; } }
+    if (!b && this.B.length > 1 && this.see(...p)) for (const o of this.B) { const t = Math.min(...BONES.map(([i, j]) => segDist(p[0], p[1], o.p[i], o.p[j]))) / o.L; if (t < best) { best = t; b = o; } }
+    if (!b && this.cur?.man) { b = this.cur; b.c = [p]; b.plate = 0; }
+    if (!b) return false; if (b !== this.cur) { this.cur = b; A.P.k = b.k; A.P.area = b.area; panel(); draw(); return true; }
+    const i = b.c.reduce((m, c, j) => Math.hypot(p[0] - c[0], p[1] - c[1]) < Math.hypot(p[0] - b.c[m][0], p[1] - b.c[m][1]) ? j : m, 0); if (Math.hypot(p[0] - b.c[i][0], p[1] - b.c[i][1]) > n) return true;
+    this.drag = { i, o: [b.c[i][0] - p[0], b.c[i][1] - p[1]] }; draw(); return true;
+  },
+  move(p) { if (this.drag) { this.cur.c[this.drag.i] = [p[0] + this.drag.o[0], p[1] + this.drag.o[1]]; this.drag.go = 1; draw(); } },
+  up() { if (this.drag?.go) this.cur.plate = 0; this.drag = null; draw(); },
+  back() { if (!this.cur?.k) return false; this.cur.k = A.P.k = 0; panel(); draw(); return true; },
+  // Prepara o recorte só desta pessoa e o fundo sem ela.
+  async plate(b) {
+    const n = this.B.indexOf(b), w = this.auto.width, h = this.auto.height, all = el(w, h), g = all.getContext('2d', { willReadFrequently: true }); g.drawImage(this.auto, 0, 0);
+    const im = g.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i]; d[i] = d[i + 1] = d[i + 2] = 255; } g.putImageData(im, 0, 0);
+    const me = el(w, h), m = me.getContext('2d'); m.drawImage(all, 0, 0);
+    if (this.B.length > 1) { // separa de quem está encostado: cada ponto fica com o corpo mais próximo
+      const s = 256 / Math.max(w, h), t = el(w * s, h * s), x = t.getContext('2d'), I = x.createImageData(t.width, t.height), q = this.B.map(o => BONES.map(([i, j]) => [o.p[i], o.p[j]]));
+      for (let y = 0, i = 3; y < t.height; y++) for (let X = 0; X < t.width; X++, i += 4) { const px = (X + .5) / t.width * A.W, py = (y + .5) / t.height * A.H; let o = 0, z = 1e18; q.forEach((B, k) => { for (const [a, c] of B) { const e = segDist(px, py, a, c) / this.B[k].L; if (e < z) { z = e; o = k; } } }); I.data[i] = o === n ? 255 : 0; }
+      x.putImageData(I, 0, 0); m.globalCompositeOperation = 'destination-in'; m.imageSmoothingQuality = 'high'; m.drawImage(t, 0, 0, w, h);
+    }
+    const draw2 = (c, fn, op = 'source-over') => { const x = c.getContext('2d'); x.save(); x.globalCompositeOperation = op; x.setTransform(c.width / A.W, 0, 0, c.height / A.H, 0, 0); x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = '#fff'; fn(x); x.restore(); };
+    // Braço solto ao lado do corpo fica parado; braço apoiado no corpo acompanha.
+    const loose = [], side = q => (q[0] - b.c[0][0]) * b.u[0] + (q[1] - b.c[0][1]) * b.u[1], arm = el(w, h);
+    if (b.p) {
+      const P = b.p, path = (x, q) => { x.beginPath(); q.forEach((k, i) => i ? x.lineTo(P[k][0], P[k][1]) : x.moveTo(P[k][0], P[k][1])); };
+      if (id === 'belly') for (const q of ARMS) { const e = side(P[q[1]]), r = side(P[q[2]]); if (e * r > 0 && Math.abs(e) > b.hw * 1.05 && Math.abs(r) > b.hw * 1.1) { const [, m, k] = q; loose.push({ q, z: Math.sign(e), s: [[P[q[0]], P[m]], [P[m], [P[k][0] + (P[k][0] - P[m][0]) * .4, P[k][1] + (P[k][1] - P[m][1]) * .4]]] }); } }
+      draw2(all, x => { path(x, [11, 12, 24, 23]); if (P[23][2] > .4 && P[24][2] > .4) x.fill(); x.lineWidth = b.L * .1; for (const q of ARMS) if (P[q[2]][2] > .5) { path(x, q); x.stroke(); } });
+      draw2(me, x => { path(x, [11, 12, 24, 23]); if (P[23][2] > .4 && P[24][2] > .4) x.fill(); x.lineWidth = b.L * .1; for (const q of ARMS) if (P[q[2]][2] > .5 && !loose.some(l => l.q === q)) { path(x, q); x.stroke(); } });
+      if (loose.length) { // cada ponto fica com o que estiver mais perto: a borda do braço ou a do tronco
+        const x = arm.getContext('2d'), I = x.createImageData(w, h), kx = A.W / w, ky = A.H / h, ra = b.L * .09;
+        for (let y = 0, i = 3; y < h; y++) for (let X = 0; X < w; X++, i += 4) {
+          const px = (X + .5) * kx, py = (y + .5) * ky, dx = px - b.c[0][0], dy = py - b.c[0][1], s = dx * b.u[0] + dy * b.u[1], t = (dx * b.d[0] + dy * b.d[1]) / (b.L * .7); if (t < -1) continue;
+          for (const l of loose) { if (s * l.z < 0) continue; const q = Math.min(...l.s.map(g => segDist(px, py, g[0], g[1]))); if (q > ra * 2.2) continue; const edge = t < 0 ? b.hw + (Math.max(b.sw * .5, b.hw) - b.hw) * -t : b.hw; I.data[i] = Math.max(0, Math.min(1, (Math.abs(s) - edge - q + ra) / kx / 2 + .5)) * 255; }
+        }
+        x.putImageData(I, 0, 0); m.globalCompositeOperation = 'destination-out'; m.drawImage(arm, 0, 0); g.drawImage(arm, 0, 0);
+      }
+    }
+    // Só a faixa perto do contorno pode ficar à mostra: é ela que o fundo novo precisa cobrir.
+    const grow = (c, r) => { const o = el(w, h), x = o.getContext('2d'); x.drawImage(c, 0, 0); for (let i = 0; i < 12; i++) x.drawImage(c, Math.cos(i * Math.PI / 6) * r, Math.sin(i * Math.PI / 6) * r); return o; };
+    const r0 = Math.max(2, Math.max(w, h) * .006), ring = grow(me, r0), q = ring.getContext('2d', { willReadFrequently: true }); q.globalCompositeOperation = 'destination-out'; q.drawImage(arm, 0, 0);
+    const md = me.getContext('2d').getImageData(0, 0, w, h).data, D = new Float32Array(w * h), deep = (id === 'belly' ? b.rx / 1.7 * .4 : b.rx * .3) * w / A.W + 3, G = q.getImageData(0, 0, w, h);
+    for (let i = 0; i < D.length; i++) D[i] = md[i * 4 + 3] > 127 ? 1e6 : 0;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { if (x) D[i] = Math.min(D[i], D[i - 1] + 1); if (y) D[i] = Math.min(D[i], D[i - w] + 1, x ? D[i - w - 1] + 1.41 : 1e6, x < w - 1 ? D[i - w + 1] + 1.41 : 1e6); }
+    for (let y = h - 1, i = D.length - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--, i--) { if (x < w - 1) D[i] = Math.min(D[i], D[i + 1] + 1); if (y < h - 1) D[i] = Math.min(D[i], D[i + w] + 1, x < w - 1 ? D[i + w + 1] + 1.41 : 1e6, x ? D[i + w - 1] + 1.41 : 1e6); if (D[i] > deep) G.data[i * 4 + 3] = 0; }
+    q.putImageData(G, 0, 0);
+    const big = c => { const o = el(A.W, A.H); o.getContext('2d').drawImage(c, 0, 0, A.W, A.H); return o; }, ea = id === 'belly' ? b.rx / 1.7 * 1.25 + b.L * .45 : b.rx * 1.5 + b.L * .35, eb = b.ry * 1.5 + b.L * (id === 'belly' ? .1 : .35), ex = Math.abs(b.u[0]) * ea + Math.abs(b.d[0]) * eb, ey = Math.abs(b.u[1]) * ea + Math.abs(b.d[1]) * eb, xs = b.c.map(c => c[0]), ys = b.c.map(c => c[1]), bg = copy(A.base);
+    const ok = b.c.some(c => this.see(...c)) && await inpaint(bg.getContext('2d'), big(ring), { box: [Math.min(...xs) - ex, Math.min(...ys) - ey, Math.max(...xs) + ex, Math.max(...ys) + ey], ban: big(grow(all, r0)), res: 340 });
+    if (!ok) { b.plate = -1; toast('Não consegui separar o fundo aqui. Usei o modo simples.'); return; }
+    const k = el(w, h), x = k.getContext('2d'); x.fillRect(0, 0, w, h); x.drawImage(me, 0, 0); this.tx['m' + n] = GL.tex(k, this.tx['m' + n]); this.tx['p' + n] = GL.tex(bg, this.tx['p' + n]); b.plate = 1;
+  },
+  overlay(g) {
+    for (const b of this.B) { const on = b === this.cur; for (const c of b.c) { const x = A.v.x + c[0] * A.v.s, y = A.v.y + c[1] * A.v.s;
+      if (on && (this.drag || !b.k)) { g.save(); g.translate(x, y); g.rotate(Math.atan2(b.u[1], b.u[0])); g.beginPath(); const q = b.area / 100 * A.v.s; g.ellipse(0, 0, b.rx * q * (id === 'belly' ? .6 : 1), b.ry * q, 0, 0, 7); g.setLineDash([6, 5]); g.lineWidth = 1.5; g.strokeStyle = '#fffc'; g.stroke(); g.restore(); }
+      g.beginPath(); g.arc(x, y, on ? 8 : 11, 0, 7); g.fillStyle = on ? '#ff6f61' : '#171415cc'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); } }
+  },
+  render(p) {
+    const c = this.cur; if (c) { c.k = p.k; c.area = p.area; }
+    if (p.keep && c?.k && !c.plate && !this.drag && !work) busy('Protegendo o fundo', () => this.plate(c)).catch(e => { console.warn(e); c.plate = -1; }).then(() => draw());
+    let cur = this.tx.t; const E = this.B.filter(b => b.k), old = []; if (!E.length) return void plain();
+    for (const b of E) {
+      const n = this.B.indexOf(b), f = new Float32Array(N * N * 2), o = GL.fbo(A.W, A.H); swell(f, b, id);
+      if (p.keep && b.plate === 1) {
+        const w = el(N, N), x = w.getContext('2d'), I = x.createImageData(N, N), lim = Math.max(A.W, A.H) / 1500; for (let i = 0; i < N * N; i++) { I.data[i * 4] = Math.min(1, Math.hypot(f[i * 2], f[i * 2 + 1]) / lim) * 255; I.data[i * 4 + 3] = 255; } x.putImageData(I, 0, 0);
+        const wt = GL.tex(w), a = GL.fbo(A.W, A.H), l = GL.fbo(A.W, A.H); GL.pass('cut', { t: this.tx.t, m: this.tx['m' + n] }, {}, a); GL.mesh(a, f, N, l); GL.pass('body', { t: cur, c: this.tx['p' + n], l, w: wt }, {}, o); GL.free(wt, a, l);
+      } else GL.mesh(cur, f, N, o);
+      old.push(o); cur = o;
+    }
+    GL.pass('copy', { t: cur }, {}, out()); show(); GL.free(...old);
+  },
+});
+
 /* ---------- efeitos de luz ---------- */
 const LIGHTS = ['Vazamento', 'Raios', 'Bokeh', 'Prisma', 'Brilhos', 'Pôr do sol', 'Neve', 'Confete', 'Neon', 'Janela'];
 function light(i, W, H) {
@@ -201,6 +313,8 @@ const TOOLS = [
     back() { const i = this.L.findLastIndex ? this.L.findLastIndex(l => l.man) : this.L.map(l => !!l.man).lastIndexOf(true); if (i < 0) return false; this.L.splice(i, 1); draw(); return true; },
     overlay(g) { g.lineCap = g.lineJoin = 'round'; for (const l of this.L) { const q = l.p.map(p => [A.v.x + p[0] * A.v.s, A.v.y + p[1] * A.v.s]); for (const [w, c] of [[5, '#0008'], [2.5, l.on ? '#ff6f61' : '#fff']]) { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.lineWidth = w; g.strokeStyle = c; g.stroke(); } for (const p of [q[0], q.at(-1)]) { g.beginPath(); g.arc(p[0], p[1], 5, 0, 7); g.fillStyle = l.on ? '#ff6f61' : '#fff'; g.fill(); } } },
     render(p) { const f = new Float32Array(N * N * 2); for (const l of this.L) if (l.on) pinch(f, l.man ? l : { p: l.p, r: l.r * p.width / 50 }, p.k / 100 * .6); GL.mesh(this.tx.t, f, N, out()); show(); } },
+  bodyTool('belly', 'Barriga', 'belly'),
+  bodyTool('bust', 'Busto', 'bust'),
   { id: 'makeup', name: 'Maquiagem', icon: 'lipstick', tab: 1, face: true, def: { ...MK0, ...LOOKS[2][1], look: 2, part: 'look' }, init() { mkMask(this.tx); }, refaces() { mkMask(this.tx); draw(); },
     panel(p) { const m = MK[p.part]; return [{ t: 'chips', k: 'part', opts: [['look', 'Looks'], ...Object.entries(MK).map(([k, v]) => [k, v[0]])] }, ...(m ? [...(m[1] ? [{ t: 'sw', k: m[2], opts: m[1], on: () => { if (!p[p.part]) p[p.part] = 50; } }] : []), { t: 'slider', k: p.part, label: 'Intensidade', min: 0, max: 100 }, ...(p.part === 'lip' ? [{ t: 'slider', k: 'gloss', label: 'Gloss', min: 0, max: 100 }] : [])] : [{ t: 'chips', k: 'look', opts: LOOKS.map((l, i) => [i, l[0]]), on: () => Object.assign(p, MK0, { gloss: 15 }, LOOKS[p.look][1]) }])]; },
     render() { GL.pass('makeup', this.tx, mkU(A.P), out()); show(); } },
