@@ -1,20 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>Retoca editor de fotos</title>
+<title>Retoca May, editor de fotos</title>
 <meta name="claude:search" content="Free mobile photo editor in Portuguese, in the style of beauty retouch apps such as AirBrush, Facetune or YouCam. Open a photo and use skin smoothing, blemish removal, teeth whitening, face shape, arm slimming, one-tap social-media makeup looks, makeup, hair color, filters, light effects, background blur or swap, object eraser, crop, text and stickers. Dark full-screen editor with a coral accent; photos stay on the device.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171415"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pacifico&family=Bebas+Neue&family=Playfair+Display:wght@700&family=Caveat:wght@700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <main id="home">
-  <svg id="art" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><clipPath id="l"><path d="M0 0H214L176 440H0z"/></clipPath><clipPath id="r"><path d="M214 0H400V440H176z"/></clipPath>
-    <g id="face"><path d="M92 440C70 300 74 90 205 72c128-8 142 170 118 368z" fill="var(--hr)"/><path d="M166 300h74v72c40 14 84 24 98 68H66c14-44 60-54 100-68z" fill="var(--sk2)"/><path d="M128 196c0-70 36-102 76-102s74 34 74 102c0 80-38 136-75 136s-75-56-75-136z" fill="var(--sk)"/><path d="M203 332c37 0 75-56 75-136 0-30-6-54-18-72 6 96-14 164-92 188 10 13 22 20 35 20z" fill="var(--sk2)" opacity=".6"/><path d="M124 214c2-70 40-98 96-112 30 14 58 48 62 108 20-90-18-134-78-134s-104 52-80 138z" fill="var(--hr)"/><path d="M144 188q20-14 42-4M222 184q22-10 40 4" fill="none" stroke="var(--hr)" stroke-width="7" stroke-linecap="round"/><path d="M146 212q19-17 40 1-20 12-40-1zM222 213q20-18 40-1-20 13-40 1z" fill="#fff"/><circle cx="167" cy="211" r="8" fill="#3b2620"/><circle cx="241" cy="211" r="8" fill="#3b2620"/><path d="M143 211q21-20 45 2M220 213q22-22 45-2" fill="none" stroke="#2a1714" stroke-width="4" stroke-linecap="round"/><path d="M203 214q-4 28-9 40 9 8 20 0" fill="none" stroke="var(--sk3)" stroke-width="4" stroke-linecap="round"/><path d="M172 284q18-13 32-6 14-7 32 6-30 28-64 0z" fill="var(--lp)"/><path d="M172 284q32 6 64 0" fill="none" stroke="#7a1f2c" stroke-width="2.5"/></g></defs>
-    <g clip-path="url(#l)" style="--sk:#d9a184;--sk2:#bd8268;--sk3:#a56a52;--hr:#40312d;--lp:#b9776c"><path d="M0 0h400v440H0z" fill="#7d6f6a"/><use href="#face"/><g fill="#b0614e"><circle cx="150" cy="248" r="4"/><circle cx="162" cy="262" r="3"/><circle cx="178" cy="142" r="4"/><circle cx="152" cy="160" r="3"/><circle cx="184" cy="306" r="3"/></g><path d="M148 226q18 10 36 2" fill="none" stroke="#94614f" stroke-width="5" stroke-linecap="round" opacity=".6"/></g>
-    <g clip-path="url(#r)" style="--sk:#f2bd9c;--sk2:#dc987a;--sk3:#c67f63;--hr:#6e2b26;--lp:#e2304f"><path d="M0 0h400v440H0z" fill="#ff6f61"/><circle cx="345" cy="95" r="80" fill="#ffb199"/><use href="#face"/><ellipse cx="256" cy="252" rx="17" ry="12" fill="#ff6f61" opacity=".45"/></g>
-    <path d="M214 0 176 440" stroke="#fff" stroke-width="4"/><circle cx="197" cy="392" r="19" fill="#fff"/><path d="m191 385-7 7 7 7m12-14 7 7-7 7" fill="none" stroke="#171415" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
-  <section><h1>Retoca</h1><p>Editor de fotos completo, de graça e sem marca d’água. Suas fotos ficam no seu celular.</p>
+  <img id="art" src="capa.jpg" width="1080" height="1350" alt="Retrato de uma mulher sorrindo, com o antes e o depois da edição">
+  <section><h1 class="vh">Retoca May</h1><p>Editor de fotos completo, de graça e sem marca d’água. Suas fotos ficam no seu celular.</p>
   <label class="cta" for="file">Abrir foto</label><button id="resume" hidden>Continuar última edição</button></section>
 </main>
 <input type="file" id="file" accept="image/*"><input type="file" id="bgfile" accept="image/*">

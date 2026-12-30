@@ -8,7 +8,8 @@ button,.cta{font:inherit;color:inherit;background:none;border:0;padding:0;min-he
 #file,#bgfile{position:fixed;opacity:0;width:1px;height:1px;pointer-events:none}
 svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 #home{height:100%;display:flex;flex-direction:column}
-#art{flex:1;min-height:0;width:100%}
+#art{flex:1 1 0;min-height:0;width:100%;object-fit:cover;object-position:50% 100%}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #home section{padding:24px max(24px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));max-width:520px;width:100%;margin:auto;display:grid;gap:12px}
 h1{font-size:46px;line-height:1;margin:0;font-weight:700;letter-spacing:-.03em}
 #home p{margin:0 0 8px;color:var(--dim);font-size:17px}
@@ -63,5 +64,5 @@ input[type=text]{font:inherit;color:inherit;background:var(--up);border:1px soli
 #sheet h2{margin:0;font-size:24px;line-height:1.1}#sheet p{margin:0;color:var(--dim)}
 #sheet img{max-width:100%;max-height:60vh;margin:auto;border-radius:12px;user-select:auto;-webkit-touch-callout:default}
 #sheet .alt{background:var(--hi);border-radius:16px;min-height:52px;font-weight:600}
-@media(min-width:760px) and (min-height:500px){#home{flex-direction:row}#home section{align-content:center;padding:48px}#art{height:100%;flex:1.2}}
+@media(min-width:760px) and (min-height:500px){#home{flex-direction:row}#home section{align-content:center;padding:48px}#art{height:100%;flex:1.2;min-width:0}}
 @media(prefers-reduced-motion:reduce){#busy i{animation-duration:3s}}

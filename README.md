@@ -1,4 +1,4 @@
-# Retoca
+# Retoca May
 
 Editor de fotos para celular, grátis e sem marca d'água. Funciona no navegador, e as fotos são processadas no próprio aparelho.
 
