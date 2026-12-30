@@ -1,7 +1,7 @@
 // Guarda o app no aparelho para abrir sem internet depois da primeira visita.
 // Ao trocar qualquer arquivo de vendor/ ou models/, aumente o número da versão.
 const V = 'retoca-v1';
-const CORE = ['./', 'style.css', 'gl.js', 'inpaint.js', 'face.js', 'tools.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon.png', 'capa.jpg'];
+const CORE = ['./', 'style.css', 'gl.js', 'inpaint.js', 'face.js', 'tools.js', 'app.js', 'manifest.webmanifest', 'icone.svg', 'icone.png', 'capa.jpg'];
 const BIG = ['vendor/vision_bundle.mjs', 'vendor/vision_wasm_internal.js', 'vendor/vision_wasm_internal.wasm', 'models/face_landmarker.task', 'models/hair_segmenter.tflite', 'models/selfie_segmenter.tflite', 'models/pose_landmarker_lite.task'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
