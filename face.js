@@ -128,5 +128,67 @@ const Face = (() => {
     }
     return ops;
   }
-  return { detect, arms, bodies, segment, skinMasks, makeupMasks, shapeOps };
+  // Peças comuns para traços, expressão e correção: empurrar um ponto, ampliar e esticar numa direção.
+  function kit(f) {
+    const g = geo(f), { p, w, ac, dn } = g, ops = [];
+    return { ...g, ops, push: (i, r, a, d) => ops.push({ c: p[i], r: w * r, d: [(ac[0] * a + dn[0] * d) * w, (ac[1] * a + dn[1] * d) * w] }), zoom: (c, r, z) => ops.push({ c, r: w * r, z }), pull: (c, r, z, u) => ops.push({ c, r: w * r, z, u }) };
+  }
+  const eyeOf = (p, i) => { const e = EYE[i], a = p[e[0]], b = p[e[8]], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return { c: mix(a, b, .5), l, u: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], out: e[0], s: i ? 1 : -1 }; };
+  // Modelos prontos de lábios, sobrancelhas, nariz e olhos.
+  function traitOps(f, part, n, k) {
+    const { p, w, ac, dn, ops, push, zoom, pull } = kit(f), m = mix(p[13], p[14], .5);
+    if (part === 'lip') {
+      if (n === 1) { push(37, .075, 0, -.02 * k); push(267, .075, 0, -.02 * k); push(0, .04, 0, .012 * k); pull(m, .28, .08 * k, dn); }
+      if (n === 2) { pull(m, .3, .24 * k, dn); zoom(m, .3, .05 * k); }
+      if (n === 3) { pull(m, .32, .36 * k, dn); zoom(m, .32, .09 * k); push(17, .12, 0, .008 * k); }
+      if (n === 4) { pull(m, .28, -.16 * k, dn); pull(m, .3, -.07 * k, ac); }
+    }
+    if (part === 'brow') BROW.forEach((b, i) => {
+      const up = b.slice(0, 5), lo = b.slice(5).reverse();
+      if (n === 1 || n === 4) [1, 2, 3].forEach(j => pull(mix(p[up[j]], p[lo[j]], .5), .1, (n === 1 ? .3 : -.22) * k, dn));
+      if (n === 2) { push(b[2], .2, 0, -.034 * k); push(b[1], .15, 0, -.012 * k); push(b[4], .1, 0, .008 * k); }
+      if (n === 3) { push(b[2], .19, 0, .022 * k); push(b[0], .14, 0, -.02 * k); push(b[4], .12, 0, -.008 * k); }
+    });
+    if (part === 'nose') {
+      const thin = q => { push(129, .13, q, 0); push(358, .13, -q, 0); push(198, .11, q * .55, 0); push(420, .11, -q * .55, 0); };
+      if (n === 1) thin(.03 * k);
+      if (n === 2) { thin(.022 * k); zoom(p[4], .17, -.14 * k); push(4, .15, 0, -.01 * k); }
+      if (n === 3) { push(4, .15, 0, -.034 * k); push(2, .1, 0, -.018 * k); thin(.01 * k); }
+      if (n === 4) { const a = p[168], b = p[2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; for (const i of [197, 195, 5, 4]) { const q = p[i], o = (q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0]; ops.push({ c: q, r: w * .12, d: [-u[1] * o * .55 * k, u[0] * o * .55 * k] }); } push(193, .09, .014 * k, 0); push(417, .09, -.014 * k, 0); push(198, .1, .013 * k, 0); push(420, .1, -.013 * k, 0); }
+    }
+    if (part === 'eye') [0, 1].forEach(i => {
+      const { c, l, u, out, s } = eyeOf(p, i), r = l / w * 1.15;
+      if (n === 1) zoom(c, r, .2 * k);
+      if (n === 2) { pull(c, r, .14 * k, u); pull(c, r * .85, -.05 * k, dn); push(out, r * .7, 0, -.012 * k); }
+      if (n === 3) { pull(c, r, .3 * k, dn); pull(c, r, .04 * k, u); }
+      if (n === 4) { push(out, r * .85, s * .012 * k, -.032 * k); push(BROW[i][0], .15, 0, -.026 * k); pull(c, r, .07 * k, u); }
+    });
+    return ops;
+  }
+  function moodOps(f, n, k) {
+    const { p, dn, ops, push, zoom, pull } = kit(f), m = mix(p[13], p[14], .5);
+    const smile = (a, b = a) => { push(61, .15, -.016 * a * k, -.032 * a * k); push(291, .15, .016 * b * k, -.032 * b * k); push(50, .2, 0, -.012 * a * k); push(280, .2, 0, -.012 * b * k); };
+    const brows = (o, i, a = 1, b = 1) => BROW.forEach((q, j) => { const z = (j ? b : a) * k; push(q[2], .24, 0, -o * z); push(q[4], .14, 0, -Math.max(0, i - o * .5) * z); }), eyes = z => [0, 1].forEach(i => { const e = eyeOf(p, i); pull(e.c, e.l * 1.15 / geo(f).w, z * k, dn); });
+    if (n === 1) smile(.6);
+    if (n === 2) { smile(1.1); eyes(-.07); }
+    if (n === 3) { smile(1.35); brows(.016, .012); eyes(.06); }
+    if (n === 4) { eyes(.3); brows(.036, .03); pull(m, .28, .2 * k, dn); pull(m, .28, -.06 * k, [dn[1], -dn[0]]); }
+    if (n === 5) { smile(.5); brows(.004, .024); [0, 1].forEach(i => { const e = eyeOf(p, i); zoom(e.c, e.l * 1.15 / geo(f).w, .12 * k); }); }
+    if (n === 6) { smile(.15, 1.15); brows(.026, .012, 0, 1); eyes(-.06); }
+    if (n === 7) { smile(-.55); brows(-.012, -.014); eyes(-.05); }
+    return ops;
+  }
+  const PAIRS = { eyes: [[33, 263], [133, 362], [159, 386], [145, 374]], brow: [[70, 300], [105, 334], [107, 336]], nose: [[129, 358], [98, 327]], mouth: [[61, 291], [39, 269], [181, 405]], oval: [[234, 454], [58, 288], [172, 397], [150, 379]] };
+  const sides = f => { const g = geo(f), o = g.p[168], P = i => { const x = g.p[i][0] - o[0], y = g.p[i][1] - o[1]; return [x * g.ac[0] + y * g.ac[1], x * g.dn[0] + y * g.dn[1]]; }; return { g, P, a: Math.abs(P(234)[0]) || 1, b: Math.abs(P(454)[0]) || 1 }; };
+  const turned = f => { const { a, b } = sides(f); return Math.max(a, b) / Math.min(a, b) > 1.9; };
+  // Aproxima cada par de pontos da média dos dois lados, já descontando o rosto um pouco virado.
+  function evenOps(f, v) {
+    if (turned(f)) return []; const { g, P } = sides(f), pts = [], all = Object.values(PAIRS).flat(), q = all.reduce((s, [l, r]) => [s[0] + Math.abs(P(l)[0]), s[1] + Math.abs(P(r)[0])], [0, 0]), kl = q[0] * 2 / (q[0] + q[1]) || 1, kr = 2 - kl;
+    for (const [k, L] of Object.entries(PAIRS)) for (const [l, r] of L) {
+      const a = P(l), b = P(r), x = (-a[0] / kl + b[0] / kr) / 2, y = (a[1] + b[1]) / 2, lim = g.w * .04, c = z => Math.max(-lim, Math.min(lim, z)) * v[k];
+      for (const [i, dx, dy] of [[l, c(-x * kl - a[0]), c(y - a[1])], [r, c(x * kr - b[0]), c(y - b[1])]]) pts.push([g.p[i], [g.ac[0] * dx + g.dn[0] * dy, g.ac[1] * dx + g.dn[1] * dy]]);
+    }
+    return pts.some(p => Math.hypot(...p[1]) > .2) ? [{ pts, r: g.w * .07 }] : [];
+  }
+  return { detect, arms, bodies, segment, skinMasks, makeupMasks, shapeOps, traitOps, moodOps, evenOps, turned };
 })();

@@ -14,11 +14,11 @@
 <input type="file" id="file" accept="image/*"><input type="file" id="bgfile" accept="image/*">
 <main id="ed" hidden>
   <header><button id="back" aria-label="Voltar ao início"></button><button id="undo" aria-label="Desfazer"></button><button id="redo" aria-label="Refazer"></button><b id="tname"></b><button id="cmp" aria-label="Segure para ver a foto original"></button><button id="save">Salvar</button></header>
-  <div id="stage"><canvas id="view"></canvas><canvas id="ov"></canvas><div id="busy" role="status" hidden><i></i><span></span></div><div id="toast" role="status" hidden></div></div>
+  <div id="stage"><canvas id="view"></canvas><canvas id="ov"></canvas><button id="all" aria-label="Editar todos os rostos" hidden></button><div id="busy" role="status" hidden><i></i><span></span></div><div id="toast" role="status" hidden></div></div>
   <div id="panel" hidden></div>
   <footer id="ok" hidden><button id="no" aria-label="Cancelar"></button><span id="ttl"></span><button id="yes" aria-label="Aplicar"></button></footer>
   <div id="tools"></div><nav id="tabs"></nav>
 </main>
 <div id="sheet" hidden></div>
-<script src="gl.js"></script><script src="inpaint.js"></script><script src="face.js"></script><script src="tools.js"></script><script src="app.js"></script>
+<script src="gl.js"></script><script src="inpaint.js"></script><script src="face.js"></script><script src="tools.js"></script><script src="beauty.js"></script><script src="app.js"></script>
 </body></html>

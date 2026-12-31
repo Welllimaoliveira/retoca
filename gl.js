@@ -55,6 +55,8 @@ const GL = (() => {
       gl_FragColor=vec4(clamp(r,0.,1.)*c.a,c.a);}`,
     // Afina o contorno de uma máscara de baixa resolução usando as cores da foto.
     refine: `uniform sampler2D m;uniform vec2 d;void main(){vec3 c=texture2D(t,v).rgb;float s=0.,n=0.;for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){vec2 q=v+vec2(float(x),float(y))*d;vec3 e=texture2D(t,q).rgb-c;float w=exp(-dot(e,e)*70.-float(x*x+y*y)/18.);s+=texture2D(m,q).r*w;n+=w;}s=smoothstep(.22,.78,s/n);gl_FragColor=vec4(s,s,s,1.);}`,
+    // Tira o ruído e recupera os detalhes, sem halos nas bordas fortes.
+    hd: `uniform sampler2D s,b;uniform float sharp,noise;void main(){vec4 c=texture2D(t,v);vec3 o=un(c),m=un(texture2D(s,v)),d=mix(o,m,.6)-un(texture2D(b,v));gl_FragColor=vec4(clamp(mix(o,m,noise)+clamp(d*2.4,-.14,.14)*sharp,0.,1.)*c.a,c.a);}`,
     cut: 'uniform sampler2D m;void main(){gl_FragColor=texture2D(t,v)*texture2D(m,v).r;}',
     // Pessoa deformada (l) sobre o fundo reconstruído (c); fora da área alterada (w) fica a foto original.
     body: 'uniform sampler2D c,l,w;void main(){vec4 L=texture2D(l,v);gl_FragColor=mix(texture2D(t,v),texture2D(c,v)*(1.-L.a)+L,texture2D(w,v).r);}',
